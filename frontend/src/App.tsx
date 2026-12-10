@@ -22,6 +22,7 @@ import { ProductDetails } from './pages/products/ProductDetails.js';
 
 // Inventory & Stock Pages
 import { InventoryTransactions } from './pages/inventory/InventoryTransactions.js';
+import { StockOperations } from './pages/inventory/StockOperations.js';
 
 // Notification Page
 import { Notifications } from './pages/Notifications.js';
@@ -79,6 +80,14 @@ export const App: React.FC = () => {
 
               {/* Inventory Stock Movements */}
               <Route path="inventory/transactions" element={<InventoryTransactions />} />
+              <Route
+                path="inventory/operations"
+                element={
+                  <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                    <StockOperations />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* In-App Notifications */}
               <Route path="notifications" element={<Notifications />} />

@@ -122,13 +122,20 @@ export const Notifications: React.FC = () => {
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
-                  <h4
-                    className={`text-sm ${
-                      !n.is_read ? 'font-bold text-slate-900' : 'font-medium text-slate-800'
-                    }`}
-                  >
-                    {n.title}
-                  </h4>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4
+                      className={`text-sm ${
+                        !n.is_read ? 'font-bold text-slate-900' : 'font-medium text-slate-800'
+                      }`}
+                    >
+                      {n.title}
+                    </h4>
+                    {n.is_resolved && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">
+                        Resolved
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[11px] text-slate-400 whitespace-nowrap flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {new Date(n.created_at).toLocaleString([], {

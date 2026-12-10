@@ -72,8 +72,14 @@ CREATE TABLE IF NOT EXISTS notifications (
     message TEXT NOT NULL,
     link VARCHAR(255),
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    is_resolved BOOLEAN NOT NULL DEFAULT FALSE,
+    resolved_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Ensure existing databases receive notification resolution columns cleanly
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_resolved BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMP WITH TIME ZONE;
 
 -- 7. AUDIT LOGS TABLE
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -127,6 +133,7 @@ CREATE INDEX IF NOT EXISTS idx_inventory_tx_created ON inventory_transactions(cr
 
 CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_active_stock ON notifications(type, link, is_resolved);
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor_user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);

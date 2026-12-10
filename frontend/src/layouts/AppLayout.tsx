@@ -15,6 +15,7 @@ import {
   CheckCheck,
   AlertTriangle,
   ExternalLink,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.js';
 import { useNotifications } from '../context/NotificationContext.js';
@@ -160,6 +161,22 @@ export const AppLayout: React.FC = () => {
             <History className="w-5 h-5" />
             <span>Stock History</span>
           </NavLink>
+
+          {isAdmin && (
+            <NavLink
+              to="/inventory/operations"
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`
+              }
+            >
+              <SlidersHorizontal className="w-5 h-5" />
+              <span>Stock Operations</span>
+            </NavLink>
+          )}
 
           <NavLink
             to="/notifications"

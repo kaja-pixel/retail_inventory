@@ -19,6 +19,7 @@ export const AddProduct: React.FC = () => {
   const [lowStockThreshold, setLowStockThreshold] = useState('10');
 
   const [error, setError] = useState('');
+  const [priceError, setPriceError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -56,7 +57,7 @@ export const AddProduct: React.FC = () => {
     const threshNum = parseInt(lowStockThreshold, 10);
 
     if (isNaN(priceNum) || priceNum < 0) {
-      setError('Unit price must be a valid non-negative number.');
+      setPriceError('Unit price must be a valid non-negative number.');
       return;
     }
     if (isNaN(stockNum) || stockNum < 0) {
@@ -185,10 +186,23 @@ export const AddProduct: React.FC = () => {
               min="0"
               required
               value={unitPrice}
-              onChange={(e) => setUnitPrice(e.target.value)}
+              aria-invalid={Boolean(priceError)}
+              aria-describedby={priceError ? 'add-product-price-error' : undefined}
+              onChange={(e) => {
+                const value = e.target.value;
+                setUnitPrice(value);
+                setPriceError(value !== '' && Number(value) < 0 ? 'Unit price cannot be negative.' : '');
+              }}
               placeholder="0.00"
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
+                priceError ? 'border-rose-500' : 'border-slate-300'
+              }`}
             />
+            {priceError && (
+              <p id="add-product-price-error" role="alert" className="mt-1 text-xs text-rose-600">
+                {priceError}
+              </p>
+            )}
           </div>
 
           {/* Initial Stock Quantity */}

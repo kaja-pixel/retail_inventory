@@ -40,6 +40,8 @@ export interface Product {
 
 export type TransactionType = 'RESTOCK' | 'DAMAGE' | 'LOSS' | 'SALE' | 'RETURN' | 'ADJUSTMENT' | 'INITIAL';
 
+export type MovementCategory = 'IN' | 'OUT' | 'ADJUSTMENT' | 'INITIAL';
+
 export interface InventoryTransaction {
   id: string;
   product_id: string;
@@ -48,6 +50,7 @@ export interface InventoryTransaction {
   user_id?: string;
   user_name?: string;
   transaction_type: TransactionType;
+  movement_category?: MovementCategory;
   quantity_change: number;
   previous_quantity: number;
   new_quantity: number;
@@ -64,6 +67,8 @@ export interface NotificationItem {
   message: string;
   link?: string;
   is_read: boolean;
+  is_resolved?: boolean;
+  resolved_at?: string | null;
   created_at: string;
 }
 
