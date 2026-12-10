@@ -68,4 +68,28 @@ describe('Authorization & RBAC API Tests', () => {
     expect(res.status).toBe(403);
     expect(res.body.success).toBe(false);
   });
+
+  it('DAY4-RBAC-01: should forbid STAFF from performing stock-in, stock-out, or stock-adjustment operations', async () => {
+    const staffToken = await getStaffToken();
+    const productId = 'a0000000-0000-0000-0000-000000000001';
+
+    const [inRes, outRes, adjRes] = await Promise.all([
+      request(app)
+        .post('/api/inventory/stock-in')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({ productId, quantity: 5, reason: 'Unauthorized IN' }),
+      request(app)
+        .post('/api/inventory/stock-out')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({ productId, quantity: 5, reason: 'Unauthorized OUT' }),
+      request(app)
+        .post('/api/inventory/stock-adjustment')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({ productId, actualQuantity: 10, reason: 'Unauthorized adjustment' }),
+    ]);
+
+    expect(inRes.status).toBe(403);
+    expect(outRes.status).toBe(403);
+    expect(adjRes.status).toBe(403);
+  });
 });

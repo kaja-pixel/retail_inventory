@@ -20,7 +20,7 @@ export const getNotifications = async (
     }
 
     const sql = `
-      SELECT id, user_id, type, title, message, link, is_read, created_at
+      SELECT id, user_id, type, title, message, link, is_read, is_resolved, resolved_at, created_at
       FROM notifications
       WHERE ${conditions.join(' AND ')}
       ORDER BY created_at DESC

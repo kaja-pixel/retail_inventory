@@ -6,6 +6,28 @@ import { AuthenticatedRequest } from '../types/index.js';
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
+type StockTxType = 'RESTOCK' | 'DAMAGE' | 'LOSS' | 'SALE' | 'RETURN' | 'ADJUSTMENT';
+
+interface ExecuteStockOperationParams {
+  req: AuthenticatedRequest;
+  res: Response;
+  next: NextFunction;
+  productId: string;
+  transactionType: StockTxType;
+  quantityChange?: number;
+  actualQuantity?: number;
+  reason: string;
+  notes?: string | null;
+  operationLabel: 'IN' | 'OUT' | 'ADJUSTMENT';
+}
+
+const getMovementCategory = (type: string): 'IN' | 'OUT' | 'ADJUSTMENT' | 'INITIAL' => {
+  if (['RESTOCK', 'RETURN'].includes(type)) return 'IN';
+  if (['SALE', 'DAMAGE', 'LOSS'].includes(type)) return 'OUT';
+  if (type === 'INITIAL') return 'INITIAL';
+  return 'ADJUSTMENT';
+};
+
 export const getLowStockProducts = async (
   _req: AuthenticatedRequest,
   res: Response,
@@ -47,12 +69,31 @@ export const getInventoryTransactions = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const page = Math.max(1, parseInt(req.query.page as string || '1', 10));
-    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit as string || '15', 10)));
+    const page = Math.max(1, parseInt((req.query.page as string) || '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt((req.query.limit as string) || '15', 10)));
     const offset = (page - 1) * limit;
 
-    const productId = req.query.productId as string;
-    const transactionType = req.query.transactionType as string;
+    const productId = (req.query.productId as string) || '';
+    const transactionType = ((req.query.transactionType as string) || '').trim().toUpperCase();
+    const search = ((req.query.search as string) || '').trim();
+    const startDate = ((req.query.startDate as string) || '').trim();
+    const endDate = ((req.query.endDate as string) || '').trim();
+
+    const sortByParam = ((req.query.sortBy as string) || 'created_at').toLowerCase();
+    const sortOrderParam = ((req.query.sortOrder as string) || 'DESC').toUpperCase();
+
+    const allowedSortFields: Record<string, string> = {
+      created_at: 't.created_at',
+      product_name: 'p.name',
+      product_sku: 'p.sku',
+      transaction_type: 't.transaction_type',
+      quantity_change: 't.quantity_change',
+      previous_quantity: 't.previous_quantity',
+      new_quantity: 't.new_quantity',
+      user_name: 'u.full_name',
+    };
+    const sortColumn = allowedSortFields[sortByParam] || 't.created_at';
+    const sortOrder = sortOrderParam === 'ASC' ? 'ASC' : 'DESC';
 
     const conditions: string[] = [];
     const params: any[] = [];
@@ -62,19 +103,47 @@ export const getInventoryTransactions = async (
         params.push(productId);
         conditions.push(`t.product_id = $${params.length}`);
       } else {
-        // Non-matching UUID will yield empty set
         conditions.push('1 = 0');
       }
     }
 
-    if (transactionType) {
-      params.push(transactionType.toUpperCase());
-      conditions.push(`t.transaction_type = $${params.length}`);
+    if (transactionType && transactionType !== 'ALL') {
+      if (transactionType === 'IN') {
+        conditions.push(`t.transaction_type IN ('RESTOCK', 'RETURN')`);
+      } else if (transactionType === 'OUT') {
+        conditions.push(`t.transaction_type IN ('SALE', 'DAMAGE', 'LOSS')`);
+      } else {
+        params.push(transactionType);
+        conditions.push(`t.transaction_type = $${params.length}`);
+      }
+    }
+
+    if (search) {
+      params.push(`%${search}%`);
+      conditions.push(
+        `(p.name ILIKE $${params.length} OR p.sku ILIKE $${params.length} OR COALESCE(t.reason, '') ILIKE $${params.length} OR COALESCE(t.notes, '') ILIKE $${params.length} OR COALESCE(u.full_name, '') ILIKE $${params.length})`
+      );
+    }
+
+    if (startDate && !Number.isNaN(Date.parse(startDate))) {
+      params.push(startDate);
+      conditions.push(`t.created_at >= $${params.length}::date`);
+    }
+
+    if (endDate && !Number.isNaN(Date.parse(endDate))) {
+      params.push(endDate);
+      conditions.push(`t.created_at < ($${params.length}::date + INTERVAL '1 day')`);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    const countSql = `SELECT COUNT(*) FROM inventory_transactions t ${whereClause}`;
+    const countSql = `
+      SELECT COUNT(*)
+      FROM inventory_transactions t
+      JOIN products p ON t.product_id = p.id
+      LEFT JOIN users u ON t.user_id = u.id
+      ${whereClause}
+    `;
     const countRes = await query(countSql, params);
     const totalItems = parseInt(countRes.rows[0].count, 10);
     const totalPages = Math.ceil(totalItems / limit);
@@ -88,6 +157,12 @@ export const getInventoryTransactions = async (
         t.user_id,
         u.full_name as user_name,
         t.transaction_type,
+        CASE
+          WHEN t.transaction_type IN ('RESTOCK', 'RETURN') THEN 'IN'
+          WHEN t.transaction_type IN ('SALE', 'DAMAGE', 'LOSS') THEN 'OUT'
+          WHEN t.transaction_type = 'INITIAL' THEN 'INITIAL'
+          ELSE 'ADJUSTMENT'
+        END as movement_category,
         t.quantity_change,
         t.previous_quantity,
         t.new_quantity,
@@ -98,7 +173,7 @@ export const getInventoryTransactions = async (
       JOIN products p ON t.product_id = p.id
       LEFT JOIN users u ON t.user_id = u.id
       ${whereClause}
-      ORDER BY t.created_at DESC
+      ORDER BY ${sortColumn} ${sortOrder}, t.created_at DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
     `;
 
@@ -122,40 +197,49 @@ export const getInventoryTransactions = async (
   }
 };
 
-export const adjustStock = async (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
+const executeStockOperation = async ({
+  req,
+  res,
+  next,
+  productId,
+  transactionType,
+  quantityChange,
+  actualQuantity,
+  reason,
+  notes,
+  operationLabel,
+}: ExecuteStockOperationParams): Promise<void> => {
+  if (!UUID_REGEX.test(productId)) {
+    res.status(404).json({ success: false, message: 'Product not found' });
+    return;
+  }
+
+  // Validate directional consistency before acquiring a lock
+  if (['RESTOCK', 'RETURN'].includes(transactionType) && (quantityChange === undefined || quantityChange <= 0)) {
+    res.status(400).json({
+      success: false,
+      message: `Quantity change for ${transactionType} must be a positive number.`,
+    });
+    return;
+  }
+
+  if (['DAMAGE', 'LOSS', 'SALE'].includes(transactionType) && (quantityChange === undefined || quantityChange === 0)) {
+    res.status(400).json({
+      success: false,
+      message: `Quantity for ${transactionType} must be a non-zero integer.`,
+    });
+    return;
+  }
+
   const client = await getClient();
+  let txStarted = false;
+
   try {
-    const { productId, transactionType, quantityChange, reason, notes } = req.body;
     const userId = req.user?.id;
-
-    // Validate productId UUID
-    if (!UUID_REGEX.test(productId)) {
-      res.status(404).json({ success: false, message: 'Product not found' });
-      return;
-    }
-
-    // Validate quantityChange direction consistency with transactionType
-    let effectiveChange = quantityChange;
-    if (['DAMAGE', 'LOSS', 'SALE'].includes(transactionType)) {
-      effectiveChange = quantityChange > 0 ? -quantityChange : quantityChange;
-    } else if (['RESTOCK', 'RETURN'].includes(transactionType)) {
-      if (quantityChange < 0) {
-        res.status(400).json({
-          success: false,
-          message: `Quantity change for ${transactionType} must be a positive number.`,
-        });
-        return;
-      }
-      effectiveChange = Math.abs(quantityChange);
-    }
-
     await client.query('BEGIN');
+    txStarted = true;
 
-    // 1. Lock product row for atomic update
+    // 1. Lock product row to prevent concurrent race conditions
     const productRes = await client.query(
       'SELECT id, name, sku, stock_quantity, low_stock_threshold FROM products WHERE id = $1 FOR UPDATE',
       [productId]
@@ -163,16 +247,39 @@ export const adjustStock = async (
 
     if (productRes.rows.length === 0) {
       await client.query('ROLLBACK');
+      txStarted = false;
       res.status(404).json({ success: false, message: 'Product not found' });
       return;
     }
 
     const product = productRes.rows[0];
-    const previousQuantity = product.stock_quantity;
+    const previousQuantity = Number(product.stock_quantity);
+
+    let effectiveChange: number;
+    if (actualQuantity !== undefined) {
+      effectiveChange = actualQuantity - previousQuantity;
+      if (effectiveChange === 0) {
+        await client.query('ROLLBACK');
+        txStarted = false;
+        res.status(400).json({
+          success: false,
+          message: `Actual physical stock (${actualQuantity}) already matches current stock (${previousQuantity}).`,
+        });
+        return;
+      }
+    } else if (['DAMAGE', 'LOSS', 'SALE'].includes(transactionType)) {
+      effectiveChange = quantityChange! > 0 ? -quantityChange! : quantityChange!;
+    } else if (['RESTOCK', 'RETURN'].includes(transactionType)) {
+      effectiveChange = Math.abs(quantityChange!);
+    } else {
+      effectiveChange = quantityChange!;
+    }
+
     const newQuantity = previousQuantity + effectiveChange;
 
     if (newQuantity < 0) {
       await client.query('ROLLBACK');
+      txStarted = false;
       res.status(400).json({
         success: false,
         message: `Cannot decrease stock by ${Math.abs(effectiveChange)}. Current stock is only ${previousQuantity} units.`,
@@ -186,7 +293,7 @@ export const adjustStock = async (
       [newQuantity, userId, productId]
     );
 
-    // 3. Record inventory transaction
+    // 3. Record inventory transaction atomically
     const txSql = `
       INSERT INTO inventory_transactions 
       (product_id, user_id, transaction_type, quantity_change, previous_quantity, new_quantity, reason, notes)
@@ -206,6 +313,7 @@ export const adjustStock = async (
     const txRecord = txRes.rows[0];
 
     await client.query('COMMIT');
+    txStarted = false;
 
     // 4. Log Audit
     await logAudit({
@@ -215,6 +323,7 @@ export const adjustStock = async (
       entityType: 'INVENTORY',
       entityId: productId,
       details: {
+        operation: operationLabel,
         productName: product.name,
         sku: product.sku,
         type: transactionType,
@@ -229,12 +338,12 @@ export const adjustStock = async (
     // 5. Notify Stock Adjusted
     await createNotification({
       type: 'STOCK_ADJUSTED',
-      title: `Stock Adjusted: ${product.name}`,
-      message: `${req.user?.fullName} adjusted stock (${effectiveChange > 0 ? '+' : ''}${effectiveChange}) to ${newQuantity} units. Reason: ${reason}.`,
+      title: `Stock ${operationLabel === 'IN' ? 'Added' : operationLabel === 'OUT' ? 'Removed' : 'Adjusted'}: ${product.name}`,
+      message: `${req.user?.fullName} updated stock (${effectiveChange > 0 ? '+' : ''}${effectiveChange}) from ${previousQuantity} to ${newQuantity} units. Reason: ${reason}.`,
       link: `/products/${productId}`,
     });
 
-    // 6. Check low/out-of stock trigger
+    // 6. Check low/out-of-stock notifications (create, deduplicate, or resolve)
     await checkAndNotifyStockLevel({
       id: productId,
       name: product.name,
@@ -245,16 +354,104 @@ export const adjustStock = async (
 
     res.status(200).json({
       success: true,
-      message: 'Stock adjusted successfully',
+      message: 'Stock updated successfully',
       data: {
-        transaction: txRecord,
+        transaction: {
+          ...txRecord,
+          movement_category: getMovementCategory(txRecord.transaction_type),
+        },
         updatedStock: newQuantity,
+        previousStock: previousQuantity,
+        quantityChange: effectiveChange,
       },
     });
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (txStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Ignore rollback failure on broken client
+      }
+    }
     next(error);
   } finally {
     client.release();
   }
+};
+
+export const adjustStock = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { productId, transactionType, quantityChange, actualQuantity, reason, notes } = req.body;
+  await executeStockOperation({
+    req,
+    res,
+    next,
+    productId,
+    transactionType,
+    quantityChange,
+    actualQuantity,
+    reason,
+    notes,
+    operationLabel: getMovementCategory(transactionType) as 'IN' | 'OUT' | 'ADJUSTMENT',
+  });
+};
+
+export const stockIn = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { productId, quantity, transactionType = 'RESTOCK', reason, notes } = req.body;
+  await executeStockOperation({
+    req,
+    res,
+    next,
+    productId,
+    transactionType,
+    quantityChange: quantity,
+    reason,
+    notes,
+    operationLabel: 'IN',
+  });
+};
+
+export const stockOut = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { productId, quantity, transactionType = 'SALE', reason, notes } = req.body;
+  await executeStockOperation({
+    req,
+    res,
+    next,
+    productId,
+    transactionType,
+    quantityChange: quantity,
+    reason,
+    notes,
+    operationLabel: 'OUT',
+  });
+};
+
+export const stockAdjustment = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { productId, actualQuantity, reason, notes } = req.body;
+  await executeStockOperation({
+    req,
+    res,
+    next,
+    productId,
+    transactionType: 'ADJUSTMENT',
+    actualQuantity,
+    reason,
+    notes,
+    operationLabel: 'ADJUSTMENT',
+  });
 };

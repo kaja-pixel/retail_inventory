@@ -93,11 +93,51 @@ export const ProductUpdateSchema = z.object({
 // UUID regex that accepts any variant (v1-v5, nil, and custom UUIDs used in seed data)
 const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-// 3. Inventory Adjustment Schema
+// 3. Inventory Adjustment & Stock Operation Schemas
 export const StockAdjustmentSchema = z.object({
   productId: z.string().regex(uuidRegex, 'Valid product UUID is required'),
   transactionType: z.enum(['RESTOCK', 'DAMAGE', 'LOSS', 'SALE', 'RETURN', 'ADJUSTMENT']),
-  quantityChange: z.number().int().refine((val) => val !== 0, 'Quantity change cannot be zero'),
+  quantityChange: z.number().int().refine((val) => val !== 0, 'Quantity change cannot be zero').optional(),
+  actualQuantity: z.number().int().min(0, 'Actual physical stock cannot be negative').optional(),
+  reason: z.string().min(2, 'Reason must be at least 2 characters').max(255),
+  notes: z.string().max(1000).optional().nullable(),
+}).superRefine((data, ctx) => {
+  if (data.transactionType === 'ADJUSTMENT') {
+    if (data.quantityChange === undefined && data.actualQuantity === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Either quantityChange or actualQuantity is required for ADJUSTMENT',
+        path: ['quantityChange'],
+      });
+    }
+  } else if (data.quantityChange === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Quantity change is required',
+      path: ['quantityChange'],
+    });
+  }
+});
+
+export const StockInSchema = z.object({
+  productId: z.string().regex(uuidRegex, 'Valid product UUID is required'),
+  quantity: z.number().int().positive('Stock IN quantity must be a positive integer'),
+  transactionType: z.enum(['RESTOCK', 'RETURN']).default('RESTOCK'),
+  reason: z.string().min(2, 'Reason must be at least 2 characters').max(255),
+  notes: z.string().max(1000).optional().nullable(),
+});
+
+export const StockOutSchema = z.object({
+  productId: z.string().regex(uuidRegex, 'Valid product UUID is required'),
+  quantity: z.number().int().positive('Stock OUT quantity must be a positive integer'),
+  transactionType: z.enum(['SALE', 'DAMAGE', 'LOSS']).default('SALE'),
+  reason: z.string().min(2, 'Reason must be at least 2 characters').max(255),
+  notes: z.string().max(1000).optional().nullable(),
+});
+
+export const PhysicalStockAdjustmentSchema = z.object({
+  productId: z.string().regex(uuidRegex, 'Valid product UUID is required'),
+  actualQuantity: z.number().int().min(0, 'Actual physical stock cannot be negative'),
   reason: z.string().min(2, 'Reason must be at least 2 characters').max(255),
   notes: z.string().max(1000).optional().nullable(),
 });

@@ -80,7 +80,26 @@
         },
         {
           "name": "Current authenticated user",
-          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Current user returns the authenticated user', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an('object');",
+                  "  pm.expect(body.data.id).to.exist;",
+                  "  pm.expect(body.data.email).to.be.a('string');",
+                  "  pm.expect(body.data.role).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Reject missing authentication",
@@ -105,15 +124,99 @@
     {
       "name": "Dashboard",
       "item": [
-        { "name": "Summary", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/summary" } },
-        { "name": "Recent activities", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/recent-activities" } }
+        {
+          "name": "Summary",
+          "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/summary" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dashboard summary returns inventory metrics', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.totalProducts).to.be.a('number');",
+                  "  pm.expect(body.data.totalCategories).to.be.a('number');",
+                  "  pm.expect(body.data.totalStockUnits).to.be.a('number');",
+                  "  pm.expect(body.data.categories).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recent activities",
+          "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/recent-activities" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Recent activities returns all activity groups', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.recentProducts).to.be.an('array');",
+                  "  pm.expect(body.data.recentTransactions).to.be.an('array');",
+                  "  pm.expect(body.data.recentAudits).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
       ]
     },
     {
       "name": "Products and inventory (run in order)",
       "item": [
-        { "name": "Categories", "request": { "method": "GET", "url": "{{baseUrl}}/products/categories" } },
-        { "name": "List products", "request": { "method": "GET", "url": "{{baseUrl}}/products?page=1&limit=10" } },
+        {
+          "name": "Categories",
+          "request": { "method": "GET", "url": "{{baseUrl}}/products/categories" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Categories are returned as an array', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List products",
+          "request": { "method": "GET", "url": "{{baseUrl}}/products?page=1&limit=10" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Products and pagination are returned', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.products).to.be.an('array');",
+                  "  pm.expect(body.data.pagination.currentPage).to.eql(1);",
+                  "  pm.expect(body.data.pagination.limit).to.eql(10);",
+                  "  pm.expect(body.data.pagination.totalItems).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Create test product",
           "request": {
@@ -153,7 +256,25 @@
         },
         {
           "name": "Get created product",
-          "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created product and transaction history are returned', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.id).to.eql(pm.collectionVariables.get('productId'));",
+                  "  pm.expect(body.data.sku).to.eql(pm.collectionVariables.get('sku'));",
+                  "  pm.expect(body.data.transactions).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update product details",
@@ -165,7 +286,24 @@
               "raw": "{\n  \"description\": \"Updated by the Postman verification collection\",\n  \"unitPrice\": 13.25\n}"
             },
             "url": "{{baseUrl}}/products/{{productId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Product details are updated', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.description).to.eql('Updated by the Postman verification collection');",
+                  "  pm.expect(Number(body.data.unit_price)).to.eql(13.25);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Reject stock updates through product edit",
@@ -221,7 +359,163 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/inventory/transactions?productId={{productId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inventory transaction history contains the stock adjustment', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.transactions).to.be.an('array');",
+                  "  pm.expect(body.data.transactions.some(function (item) { return item.transaction_type === 'RESTOCK' && item.new_quantity === 7; })).to.eql(true);",
+                  "  pm.expect(body.data.pagination.totalItems).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock IN (Day 4)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 5,\n  \"transactionType\": \"RESTOCK\",\n  \"reason\": \"Postman Stock IN verification\"\n}"
+            },
+            "url": "{{baseUrl}}/inventory/stock-in"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Stock IN increments stock from 7 to 12', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.previousStock).to.eql(7);",
+                  "  pm.expect(body.data.updatedStock).to.eql(12);",
+                  "  pm.expect(body.data.transaction.movement_category).to.eql('IN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock OUT (Day 4)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 4,\n  \"transactionType\": \"SALE\",\n  \"reason\": \"Postman Stock OUT verification\"\n}"
+            },
+            "url": "{{baseUrl}}/inventory/stock-out"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Stock OUT deducts stock from 12 to 8', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.previousStock).to.eql(12);",
+                  "  pm.expect(body.data.updatedStock).to.eql(8);",
+                  "  pm.expect(body.data.transaction.movement_category).to.eql('OUT');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject insufficient Stock OUT (Day 4)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 999,\n  \"transactionType\": \"SALE\",\n  \"reason\": \"Postman oversell check\"\n}"
+            },
+            "url": "{{baseUrl}}/inventory/stock-out"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Insufficient Stock OUT is rejected with 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock Adjustment by physical count (Day 4)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"actualQuantity\": 10,\n  \"reason\": \"Postman physical count reconciliation\"\n}"
+            },
+            "url": "{{baseUrl}}/inventory/stock-adjustment"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Physical stock adjustment updates stock to 10 with +2 delta', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.previousStock).to.eql(8);",
+                  "  pm.expect(body.data.updatedStock).to.eql(10);",
+                  "  pm.expect(body.data.quantityChange).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search and sort transaction history (Day 4)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/inventory/transactions?search=Postman&transactionType=ADJUSTMENT&sortBy=created_at&sortOrder=DESC"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Transaction history search and sort returns matching records', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.transactions).to.be.an('array');",
+                  "  pm.expect(body.data.transactions.length).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Delete test product (Super Admin)",
@@ -246,12 +540,138 @@
     {
       "name": "Notifications, users, and audit",
       "item": [
-        { "name": "Notifications", "request": { "method": "GET", "url": "{{baseUrl}}/notifications?limit=10" } },
-        { "name": "Unread notification count", "request": { "method": "GET", "url": "{{baseUrl}}/notifications/unread-count" } },
-        { "name": "Mark all notifications as read", "request": { "method": "PATCH", "url": "{{baseUrl}}/notifications/read-all" } },
-        { "name": "List users (Admin or Super Admin)", "request": { "method": "GET", "url": "{{baseUrl}}/users" } },
-        { "name": "List roles (Admin or Super Admin)", "request": { "method": "GET", "url": "{{baseUrl}}/users/roles" } },
-        { "name": "Audit logs (Admin or Super Admin)", "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs?page=1&limit=10" } }
+        {
+          "name": "Notifications",
+          "request": { "method": "GET", "url": "{{baseUrl}}/notifications?limit=10" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Notifications are returned as an array', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  pm.expect(body.data.length).to.be.at.most(10);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unread notification count",
+          "request": { "method": "GET", "url": "{{baseUrl}}/notifications/unread-count" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unread notification count is a non-negative number', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.unreadCount).to.be.a('number');",
+                  "  pm.expect(body.data.unreadCount).to.be.at.least(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark all notifications as read",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/notifications/read-all" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('All notifications are marked as read', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.message).to.eql('All notifications marked as read');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List users (Admin or Super Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/users" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Users are returned as an array', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  if (body.data.length > 0) {",
+                  "    pm.expect(body.data[0]).to.have.property('email');",
+                  "    pm.expect(body.data[0]).to.have.property('role_name');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List roles (Admin or Super Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/users/roles" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Roles are returned as an array', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  if (body.data.length > 0) {",
+                  "    pm.expect(body.data[0]).to.have.property('name');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Audit logs (Admin or Super Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs?page=1&limit=10" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Audit logs and pagination are returned', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.logs).to.be.an('array');",
+                  "  pm.expect(body.data.pagination.currentPage).to.eql(1);",
+                  "  pm.expect(body.data.pagination.limit).to.eql(10);",
+                  "  pm.expect(body.data.pagination.totalItems).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
       ]
     }
   ]

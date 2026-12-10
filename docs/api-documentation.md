@@ -27,10 +27,45 @@ Base URL: `http://localhost:5000/api`. Protected routes require `Authorization: 
 | PUT | `/products/:id` | ADMIN or SUPER_ADMIN; stock quantity is changed through adjustments |
 | DELETE | `/products/:id` | SUPER_ADMIN |
 | GET | `/inventory/low-stock` | Authenticated |
-| GET | `/inventory/transactions` | Authenticated; optional `page`, `limit`, `productId`, `transactionType` |
-| POST | `/inventory/adjustments` | ADMIN or SUPER_ADMIN |
+| GET | `/inventory/transactions` | Authenticated; optional `page`, `limit`, `productId`, `transactionType` (`IN`, `OUT`, `ADJUSTMENT`, `RESTOCK`, `RETURN`, `SALE`, `DAMAGE`, `LOSS`, `INITIAL`), `search`, `startDate`, `endDate`, `sortBy`, `sortOrder` |
+| POST | `/inventory/adjustments` | ADMIN or SUPER_ADMIN; general atomic adjustment (supports `actualQuantity` for `ADJUSTMENT`) |
+| POST | `/inventory/stock-in` | ADMIN or SUPER_ADMIN; adds positive `quantity` (`RESTOCK` or `RETURN`) |
+| POST | `/inventory/stock-out` | ADMIN or SUPER_ADMIN; deducts positive `quantity` (`SALE`, `DAMAGE`, or `LOSS`); prevents negative stock |
+| POST | `/inventory/stock-adjustment` | ADMIN or SUPER_ADMIN; reconciles stock to `actualQuantity` (physical count >= 0) |
 
-Stock adjustment body:
+Stock IN body (`/inventory/stock-in`):
+
+```json
+{
+  "productId": "product-uuid",
+  "quantity": 12,
+  "transactionType": "RESTOCK",
+  "reason": "Supplier delivery"
+}
+```
+
+Stock OUT body (`/inventory/stock-out`):
+
+```json
+{
+  "productId": "product-uuid",
+  "quantity": 4,
+  "transactionType": "SALE",
+  "reason": "Retail order fulfillment"
+}
+```
+
+Stock Adjustment body (`/inventory/stock-adjustment`):
+
+```json
+{
+  "productId": "product-uuid",
+  "actualQuantity": 40,
+  "reason": "Physical inventory cycle count"
+}
+```
+
+Legacy / general stock adjustment body (`/inventory/adjustments`):
 
 ```json
 {
@@ -41,7 +76,7 @@ Stock adjustment body:
 }
 ```
 
-`quantityChange` must be a non-zero integer. The adjustment is rejected if the resulting stock would be negative.
+All stock operations execute inside a PostgreSQL transaction using `SELECT ... FOR UPDATE` row-level locking, roll back on validation or database failures, and reject negative stock or zero-change operations with `400 Bad Request`.
 
 ## Dashboard and notifications
 

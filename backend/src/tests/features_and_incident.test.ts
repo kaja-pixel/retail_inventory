@@ -192,4 +192,82 @@ describe('Additional Features & Incident Regression Tests', () => {
     expect(res.body.message).toBe('Product not found');
     expect(res.headers['x-request-id']).toBeDefined();
   });
+
+  // DAY4-NOTIF-01: Notification resolution & re-alerting lifecycle
+  it('DAY4-NOTIF-01: should supersede LOW_STOCK on 0 units, resolve notifications when stock is restored, and re-alert if low again', async () => {
+    const adminToken = await getAdminToken();
+    const productId = 'a0000000-0000-0000-0000-000000000001'; // Stock 45, threshold 10
+
+    // 1. Drop stock to 5 (LOW_STOCK)
+    await request(app)
+      .post('/api/inventory/stock-adjustment')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ productId, actualQuantity: 5, reason: 'Physical count drop' });
+
+    const lowActive = await pool.query(
+      "SELECT is_resolved FROM notifications WHERE type = 'LOW_STOCK' AND link = $1",
+      [`/products/${productId}`]
+    );
+    expect(lowActive.rows.length).toBe(1);
+    expect(lowActive.rows[0].is_resolved).toBe(false);
+
+    // 2. Drop stock to 0 (OUT_OF_STOCK) -> supersedes LOW_STOCK and creates OUT_OF_STOCK
+    await request(app)
+      .post('/api/inventory/stock-out')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ productId, quantity: 5, reason: 'Final 5 sold' });
+
+    const lowAfterZero = await pool.query(
+      "SELECT is_resolved FROM notifications WHERE type = 'LOW_STOCK' AND link = $1",
+      [`/products/${productId}`]
+    );
+    expect(lowAfterZero.rows[0].is_resolved).toBe(true);
+
+    const outActive = await pool.query(
+      "SELECT is_resolved FROM notifications WHERE type = 'OUT_OF_STOCK' AND link = $1",
+      [`/products/${productId}`]
+    );
+    expect(outActive.rows.length).toBe(1);
+    expect(outActive.rows[0].is_resolved).toBe(false);
+
+    // 3. Restock to 25 (healthy > threshold 10) -> resolves OUT_OF_STOCK
+    await request(app)
+      .post('/api/inventory/stock-in')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ productId, quantity: 25, reason: 'Full replenishment' });
+
+    const outResolved = await pool.query(
+      "SELECT is_resolved, is_read, resolved_at FROM notifications WHERE type = 'OUT_OF_STOCK' AND link = $1",
+      [`/products/${productId}`]
+    );
+    expect(outResolved.rows[0].is_resolved).toBe(true);
+    expect(outResolved.rows[0].is_read).toBe(true);
+    expect(outResolved.rows[0].resolved_at).not.toBeNull();
+
+    // 4. Drop back to 4 (LOW_STOCK again) -> generates new active LOW_STOCK alert
+    await request(app)
+      .post('/api/inventory/stock-adjustment')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ productId, actualQuantity: 4, reason: 'Drop after replenishment' });
+
+    const activeLowCount = await pool.query(
+      "SELECT COUNT(*)::int as count FROM notifications WHERE type = 'LOW_STOCK' AND link = $1 AND is_resolved = false",
+      [`/products/${productId}`]
+    );
+    expect(activeLowCount.rows[0].count).toBe(1);
+  });
+
+  // DAY4-DASH-01: Dashboard recent activities include low_stock_threshold from DB
+  it('DAY4-DASH-01: should return recent products with low_stock_threshold and recent transactions', async () => {
+    const staffToken = await getStaffToken();
+    const res = await request(app)
+      .get('/api/dashboard/recent-activities')
+      .set('Authorization', `Bearer ${staffToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.recentProducts.length).toBeGreaterThan(0);
+    expect(res.body.data.recentProducts[0]).toHaveProperty('low_stock_threshold');
+    expect(res.body.data.recentTransactions.length).toBeGreaterThan(0);
+    expect(res.body.data.recentTransactions[0]).toHaveProperty('movement_category');
+  });
 });

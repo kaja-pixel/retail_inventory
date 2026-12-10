@@ -68,7 +68,7 @@ export const getRecentActivities = async (
     // 1. Recently updated or added products
     const recentProductsSql = `
       SELECT 
-        p.id, p.name, p.sku, p.stock_quantity, p.unit_price, p.updated_at,
+        p.id, p.name, p.sku, p.stock_quantity, p.low_stock_threshold, p.unit_price, p.created_at, p.updated_at,
         c.name as category_name
       FROM products p
       JOIN categories c ON p.category_id = c.id
@@ -80,7 +80,14 @@ export const getRecentActivities = async (
     // 2. Recent Inventory Transactions
     const recentTxSql = `
       SELECT 
-        t.id, t.transaction_type, t.quantity_change, t.previous_quantity, t.new_quantity,
+        t.id, t.product_id, t.transaction_type,
+        CASE
+          WHEN t.transaction_type IN ('RESTOCK', 'RETURN') THEN 'IN'
+          WHEN t.transaction_type IN ('SALE', 'DAMAGE', 'LOSS') THEN 'OUT'
+          WHEN t.transaction_type = 'INITIAL' THEN 'INITIAL'
+          ELSE 'ADJUSTMENT'
+        END as movement_category,
+        t.quantity_change, t.previous_quantity, t.new_quantity,
         t.reason, t.created_at,
         p.name as product_name, p.sku as product_sku,
         u.full_name as user_name
@@ -88,7 +95,7 @@ export const getRecentActivities = async (
       JOIN products p ON t.product_id = p.id
       LEFT JOIN users u ON t.user_id = u.id
       ORDER BY t.created_at DESC
-      LIMIT 5
+      LIMIT 8
     `;
     const recentTx = await query(recentTxSql);
 

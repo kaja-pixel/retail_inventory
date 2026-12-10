@@ -10,7 +10,12 @@
 - Tightened password requirements and made reset-token consumption atomic.
 - Prevented product-edit requests from changing stock outside the inventory-adjustment endpoint.
 - Removed destructive table drops from the schema setup script.
-- Added Windows-local setup instructions, API documentation, and a factual test report.
+- Added Stock IN (`/api/inventory/stock-in`), Stock OUT (`/api/inventory/stock-out`), and physical Stock Adjustment (`/api/inventory/stock-adjustment`) with PostgreSQL `BEGIN` / `SELECT ... FOR UPDATE` / `COMMIT` / `ROLLBACK` transaction safety.
+- Improved Inventory Transaction History with search, grouped `IN`/`OUT`/`ADJUSTMENT` and date-range filters, multi-column sorting, and pagination on both backend and frontend.
+- Added notification lifecycle tracking (`is_resolved`, `resolved_at` in `database/schema.sql` and `database/migrations/001_day4_notifications_resolution.sql`) so low-stock/out-of-stock alerts deduplicate while active, supersede cleanly, and auto-resolve when stock is replenished.
+- Updated Dashboard KPIs to display Total Products, Total Categories, Units in Stock, Low-Stock Products, Out-of-Stock Products, and Recent Inventory Activities strictly from backend APIs (eliminated hardcoded threshold checks).
+- Built the `StockOperations` page (`/inventory/operations`) and upgraded `StockAdjustmentModal` with Stock IN, Stock OUT, and physical Stock Adjustment forms, validation, confirmation dialogs, loading states, and success/error alerts.
+- Expanded Vitest + Supertest integration tests from 36 to 44 passing tests and verified live end-to-end API operations against PostgreSQL.
 - Added a Postman collection for API health, authentication, dashboard, product/inventory CRUD, notifications, users, and audit endpoints.
 - Expanded backend validation tests for login, password recovery, profile/password changes, and role/status updates.
 - Fixed User Management rendering by mapping the API's snake_case user response into the frontend user model.

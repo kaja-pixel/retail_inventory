@@ -86,13 +86,22 @@ export const Dashboard: React.FC = () => {
           </button>
 
           {isAdmin && (
-            <Link
-              to="/products/new"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-xs transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Product</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/inventory/operations"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold shadow-xs transition-colors"
+              >
+                <Boxes className="w-4 h-4 text-indigo-600" />
+                <span>Stock Operations</span>
+              </Link>
+              <Link
+                to="/products/new"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-xs transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Product</span>
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -100,20 +109,39 @@ export const Dashboard: React.FC = () => {
       {error && <Alert type="error" message={error} onClose={() => setError('')} />}
 
       {/* KPI Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* Total Products */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Products</p>
             <p className="text-2xl font-extrabold text-slate-900 mt-1">
-              {summary?.totalProducts || 0}
+              {summary?.totalProducts ?? 0}
+            </p>
+            <Link
+              to="/products"
+              className="text-xs text-indigo-600 hover:text-indigo-700 font-medium mt-1 inline-flex items-center gap-1"
+            >
+              View catalog <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <Package className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Total Categories */}
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Categories</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1">
+              {summary?.totalCategories ?? 0}
             </p>
             <span className="text-xs text-slate-500 mt-1 block">
-              Across {summary?.totalCategories || 0} categories
+              Active product lines
             </span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <Package className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+            <Layers className="w-5 h-5" />
           </div>
         </div>
 
@@ -122,24 +150,24 @@ export const Dashboard: React.FC = () => {
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Units In Stock</p>
             <p className="text-2xl font-extrabold text-slate-900 mt-1">
-              {summary?.totalStockUnits?.toLocaleString() || 0}
+              {summary?.totalStockUnits?.toLocaleString() ?? 0}
             </p>
             <span className="text-xs text-emerald-600 font-medium mt-1 flex items-center gap-1">
               <TrendingUp className="w-3.5 h-3.5" />
-              Active physical units
+              Physical units
             </span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <Boxes className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Boxes className="w-5 h-5" />
           </div>
         </div>
 
         {/* Low Stock Alert Card */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Low Stock Items</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Low-Stock Products</p>
             <p className="text-2xl font-extrabold text-amber-600 mt-1">
-              {summary?.lowStockCount || 0}
+              {summary?.lowStockCount ?? 0}
             </p>
             <Link
               to="/products?stockStatus=LOW_STOCK"
@@ -148,17 +176,17 @@ export const Dashboard: React.FC = () => {
               Review items <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-            <AlertTriangle className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
           </div>
         </div>
 
         {/* Out of Stock Card */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Out of Stock</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Out-of-Stock</p>
             <p className="text-2xl font-extrabold text-rose-600 mt-1">
-              {summary?.outOfStockCount || 0}
+              {summary?.outOfStockCount ?? 0}
             </p>
             <Link
               to="/products?stockStatus=OUT_OF_STOCK"
@@ -167,8 +195,8 @@ export const Dashboard: React.FC = () => {
               Restock required <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
-            <XCircle className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+            <XCircle className="w-5 h-5" />
           </div>
         </div>
       </div>
@@ -214,7 +242,7 @@ export const Dashboard: React.FC = () => {
 
           <div className="space-y-4">
             {summary?.categories?.map((cat) => {
-              const maxUnits = Math.max(...(summary?.categories.map((c) => c.total_units) || [100]));
+              const maxUnits = Math.max(1, ...(summary?.categories?.map((c) => c.total_units) || [0]));
               const percent = maxUnits > 0 ? (cat.total_units / maxUnits) * 100 : 0;
 
               return (
@@ -281,7 +309,7 @@ export const Dashboard: React.FC = () => {
                           className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${
                             p.stock_quantity === 0
                               ? 'bg-rose-100 text-rose-700'
-                              : p.stock_quantity <= 10
+                              : p.stock_quantity <= p.low_stock_threshold
                               ? 'bg-amber-100 text-amber-700'
                               : 'bg-emerald-100 text-emerald-700'
                           }`}
@@ -352,7 +380,19 @@ export const Dashboard: React.FC = () => {
                       <span className="block text-[10px] text-slate-400 font-mono">{tx.product_sku}</span>
                     </td>
                     <td className="py-2.5 px-3">
-                      <span className="font-semibold text-slate-700">{tx.transaction_type}</span>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          tx.movement_category === 'IN' || tx.transaction_type === 'RESTOCK' || tx.transaction_type === 'RETURN'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : tx.movement_category === 'OUT' || ['SALE', 'DAMAGE', 'LOSS'].includes(tx.transaction_type)
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-purple-100 text-purple-700'
+                        }`}
+                      >
+                        {tx.movement_category && tx.movement_category !== tx.transaction_type
+                          ? `${tx.movement_category} · ${tx.transaction_type}`
+                          : tx.transaction_type}
+                      </span>
                     </td>
                     <td className="py-2.5 px-3 text-right">
                       <span
